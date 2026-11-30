@@ -318,4 +318,118 @@ describe('OrdersScreen', () => {
       expect(api.patch).toHaveBeenNthCalledWith(2, '/orders/ord-e2/status', { status: 'PAGO' });
     });
   });
+
+  it('should allow creating an order with a previous date and updating the order date in Edit Order modal', async () => {
+    const mockOrders = [
+      {
+        id: 'ord-1',
+        orderNumber: 1001,
+        clientId: 'c-1',
+        clientName: 'Farmácia DrogaRaia',
+        motoboyId: 'm-1',
+        motoboyName: 'Carlos Moto',
+        requesterName: 'Mariana',
+        createdByUserId: 'u-1',
+        createdByUserName: 'Rodrigo (Master)',
+        originAddress: { street: 'Av Contorno', number: '6000', city: 'BH', state: 'MG' },
+        destinationAddress: {
+          street: 'Rua Pedra Bonita',
+          number: '878',
+          neighborhood: 'Barroca',
+          city: 'BH',
+          state: 'MG',
+        },
+        routeDistanceKm: 7.5,
+        amount: 35.0,
+        motoboyCommissionAmount: 28.0,
+        status: 'PENDENTE',
+        createdAt: '2026-11-29T15:00:00.000Z',
+        updatedAt: '2026-11-29T15:00:00.000Z',
+      },
+    ];
+
+    (api.get as unknown as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
+      if (url === '/orders') {
+        return Promise.resolve({
+          data: {
+            content: mockOrders,
+            page: 0,
+            size: 20,
+            totalElements: 1,
+            totalPages: 1,
+          },
+        });
+      }
+      if (url === '/clients') {
+        return Promise.resolve({
+          data: [
+            {
+              id: 'c-1',
+              name: 'Farmácia DrogaRaia',
+              baseAddress: { street: 'Av Contorno', number: '6000', city: 'BH', state: 'MG' },
+            },
+          ],
+        });
+      }
+      if (url === '/motoboys') {
+        return Promise.resolve({
+          data: [{ id: 'm-1', name: 'Carlos Moto', type: 'FIXO' }],
+        });
+      }
+      return Promise.resolve({ data: [] });
+    });
+
+    (api.post as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ data: {} });
+    (api.put as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ data: {} });
+
+    render(<OrdersScreen />);
+
+    expect(await screen.findByText('#1001')).toBeInTheDocument();
+
+    // 1. Create a new order with a custom past date (e.g. yesterday 2026-11-25)
+    await userEvent.click(screen.getByRole('button', { name: /Novo/i }));
+
+    const dateInput = screen.getByLabelText(/Data do Pedido/i) as HTMLInputElement;
+    await userEvent.clear(dateInput);
+    await userEvent.type(dateInput, '2026-11-25');
+
+    // Fill destination street & number
+    const allInputs = screen.getAllByRole('textbox');
+    const destStreetInput = allInputs[allInputs.length - 3];
+    const destNumberInput = allInputs[allInputs.length - 2];
+    await userEvent.type(destStreetInput, 'Rua Teste');
+    await userEvent.type(destNumberInput, '123');
+
+    await userEvent.click(screen.getByRole('button', { name: /Salvar Pedido/i }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        '/orders',
+        expect.objectContaining({
+          createdAt: expect.stringContaining('2026-11-25'),
+        })
+      );
+    });
+
+    // 2. Edit existing order #1001 and change its date to 2026-11-20
+    await userEvent.click(screen.getByTestId('order-actions-trigger-0'));
+    await userEvent.click(await screen.findByText('Editar Pedido'));
+
+    const editDateInput = screen.getByLabelText(/Data do Pedido/i) as HTMLInputElement;
+    expect(editDateInput.value).toBe('2026-11-29');
+
+    await userEvent.clear(editDateInput);
+    await userEvent.type(editDateInput, '2026-11-20');
+
+    await userEvent.click(screen.getByRole('button', { name: /Salvar Pedido/i }));
+
+    await waitFor(() => {
+      expect(api.put).toHaveBeenCalledWith(
+        '/orders/ord-1',
+        expect.objectContaining({
+          createdAt: expect.stringContaining('2026-11-20'),
+        })
+      );
+    });
+  });
 });
