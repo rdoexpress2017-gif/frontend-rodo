@@ -12,6 +12,7 @@ import {
   MoreVertical,
   CheckSquare,
   DollarSign,
+  Undo2,
 } from 'lucide-react';
 import {
   ClientDTO,
@@ -33,6 +34,27 @@ const STATUS_BADGE: Record<OrderStatus, { label: string; classes: string }> = {
   },
   PAGO: { label: 'Pago', classes: 'bg-green-200 text-green-900' },
   CANCELADO: { label: 'Cancelado', classes: 'bg-red-100 text-red-700' },
+};
+
+const getPreviousStatusAction = (
+  order: OrderDTO
+): { status: OrderStatus; label: string } | null => {
+  switch (order.status) {
+    case 'COLETADO':
+      return { status: 'PENDENTE', label: 'Voltar para Pendente' };
+    case 'ENTREGUE':
+      return { status: 'COLETADO', label: 'Voltar para Coletado' };
+    case 'AGUARDANDO_PAGAMENTO':
+      return { status: 'ENTREGUE', label: 'Voltar para Entregue' };
+    case 'PAGO':
+      return order.paymentOrderId
+        ? { status: 'AGUARDANDO_PAGAMENTO', label: 'Voltar para Aguard. Pagto' }
+        : { status: 'ENTREGUE', label: 'Voltar para Entregue' };
+    case 'CANCELADO':
+      return { status: 'PENDENTE', label: 'Voltar para Pendente' };
+    default:
+      return null;
+  }
 };
 
 export const OrdersScreen: React.FC = () => {
@@ -503,6 +525,7 @@ export const OrdersScreen: React.FC = () => {
                       }`
                     : '-';
                   const isMenuOpen = openMenuOrderId === order.id;
+                  const previousStatusAction = getPreviousStatusAction(order);
                   const isSelected = selectedOrderIds.includes(order.id);
                   const isDisabledByStatusLock =
                     batchProcessing ||
@@ -591,7 +614,7 @@ export const OrdersScreen: React.FC = () => {
                                 return;
                               }
                               const rect = e.currentTarget.getBoundingClientRect();
-                              const menuHeight = 160;
+                              const menuHeight = 200;
                               const openUpwards =
                                 window.innerHeight > 0 &&
                                 rect.bottom + menuHeight + 12 > window.innerHeight &&
@@ -613,7 +636,7 @@ export const OrdersScreen: React.FC = () => {
                                 top: `${menuPosition.top}px`,
                                 right: `${menuPosition.right}px`,
                               }}
-                              className="fixed w-48 rounded-xl bg-white shadow-xl border border-slate-200 py-1.5 z-[100] text-left"
+                              className="fixed w-52 rounded-xl bg-white shadow-xl border border-slate-200 py-1.5 z-[100] text-left"
                             >
                               {order.status === 'PENDENTE' && (
                                 <button
@@ -647,6 +670,19 @@ export const OrdersScreen: React.FC = () => {
                                 >
                                   <DollarSign className="w-4 h-4 shrink-0" />
                                   <span>Marcar como Pago</span>
+                                </button>
+                              )}
+
+                              {previousStatusAction && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleStatusChange(order.id, previousStatusAction.status)
+                                  }
+                                  className="w-full px-3.5 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50 flex items-center gap-2.5 cursor-pointer"
+                                >
+                                  <Undo2 className="w-4 h-4 shrink-0" />
+                                  <span>{previousStatusAction.label}</span>
                                 </button>
                               )}
 

@@ -432,4 +432,114 @@ describe('OrdersScreen', () => {
       );
     });
   });
+
+  it('should display previous status option in 3-dots menu alongside next status and existing actions, and revert order by 1 status', async () => {
+    const mockOrders = [
+      {
+        id: 'ord-col',
+        orderNumber: 3001,
+        clientId: 'c-1',
+        clientName: 'Cliente 1',
+        motoboyId: 'm-1',
+        motoboyName: 'Moto 1',
+        createdByUserId: 'u-1',
+        createdByUserName: 'Rodrigo',
+        originAddress: { street: 'Rua A', number: '1', city: 'BH', state: 'MG' },
+        destinationAddress: { street: 'Rua B', number: '2', city: 'BH', state: 'MG' },
+        routeDistanceKm: 5,
+        amount: 25,
+        motoboyCommissionAmount: 20,
+        status: 'COLETADO',
+        createdAt: '2026-12-01T10:00:00Z',
+        updatedAt: '2026-12-01T10:00:00Z',
+      },
+      {
+        id: 'ord-ent',
+        orderNumber: 3002,
+        clientId: 'c-1',
+        clientName: 'Cliente 1',
+        motoboyId: 'm-1',
+        motoboyName: 'Moto 1',
+        createdByUserId: 'u-1',
+        createdByUserName: 'Rodrigo',
+        originAddress: { street: 'Rua A', number: '1', city: 'BH', state: 'MG' },
+        destinationAddress: { street: 'Rua B', number: '2', city: 'BH', state: 'MG' },
+        routeDistanceKm: 5,
+        amount: 25,
+        motoboyCommissionAmount: 20,
+        status: 'ENTREGUE',
+        createdAt: '2026-12-01T11:00:00Z',
+        updatedAt: '2026-12-01T11:00:00Z',
+      },
+      {
+        id: 'ord-pago',
+        orderNumber: 3003,
+        clientId: 'c-1',
+        clientName: 'Cliente 1',
+        motoboyId: 'm-1',
+        motoboyName: 'Moto 1',
+        createdByUserId: 'u-1',
+        createdByUserName: 'Rodrigo',
+        originAddress: { street: 'Rua A', number: '1', city: 'BH', state: 'MG' },
+        destinationAddress: { street: 'Rua B', number: '2', city: 'BH', state: 'MG' },
+        routeDistanceKm: 5,
+        amount: 25,
+        motoboyCommissionAmount: 20,
+        status: 'PAGO',
+        createdAt: '2026-12-01T12:00:00Z',
+        updatedAt: '2026-12-01T12:00:00Z',
+      },
+    ];
+
+    (api.get as unknown as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
+      if (url === '/orders') {
+        return Promise.resolve({
+          data: {
+            content: mockOrders,
+            page: 0,
+            size: 20,
+            totalElements: 3,
+            totalPages: 1,
+          },
+        });
+      }
+      return Promise.resolve({ data: [] });
+    });
+
+    (api.patch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ data: {} });
+
+    render(<OrdersScreen />);
+
+    expect(await screen.findByText('#3001')).toBeInTheDocument();
+
+    // 1. COLETADO order: shows next ("Confirmar Entrega"), previous ("Voltar para Pendente"), Edit, Cancel
+    await userEvent.click(screen.getByTestId('order-actions-trigger-0'));
+    expect(screen.getByRole('button', { name: /Confirmar Entrega/i })).toBeInTheDocument();
+    const revertToPendenteBtn = screen.getByRole('button', { name: /Voltar para Pendente/i });
+    expect(revertToPendenteBtn).toBeInTheDocument();
+    await userEvent.click(revertToPendenteBtn);
+
+    await waitFor(() => {
+      expect(api.patch).toHaveBeenCalledWith('/orders/ord-col/status', { status: 'PENDENTE' });
+    });
+
+    // 2. ENTREGUE order: shows next ("Marcar como Pago"), previous ("Voltar para Coletado")
+    await userEvent.click(screen.getByTestId('order-actions-trigger-1'));
+    expect(screen.getByRole('button', { name: /Marcar como Pago/i })).toBeInTheDocument();
+    const revertToColetadoBtn = screen.getByRole('button', { name: /Voltar para Coletado/i });
+    await userEvent.click(revertToColetadoBtn);
+
+    await waitFor(() => {
+      expect(api.patch).toHaveBeenCalledWith('/orders/ord-ent/status', { status: 'COLETADO' });
+    });
+
+    // 3. PAGO order (without paymentOrderId): shows previous ("Voltar para Entregue")
+    await userEvent.click(screen.getByTestId('order-actions-trigger-2'));
+    const revertToEntregueBtn = screen.getByRole('button', { name: /Voltar para Entregue/i });
+    await userEvent.click(revertToEntregueBtn);
+
+    await waitFor(() => {
+      expect(api.patch).toHaveBeenCalledWith('/orders/ord-pago/status', { status: 'ENTREGUE' });
+    });
+  });
 });
