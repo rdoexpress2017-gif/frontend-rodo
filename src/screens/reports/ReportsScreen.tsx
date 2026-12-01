@@ -906,8 +906,7 @@ export const ReportsScreen: React.FC = () => {
                                   return;
                                 }
                                 const rect = e.currentTarget.getBoundingClientRect();
-                                const menuHeight =
-                                  rep.type === 'MOTOBOY' || rep.type === 'EMPRESA' ? 132 : 88;
+                                const menuHeight = 132;
                                 const openUpwards =
                                   window.innerHeight > 0 &&
                                   rect.bottom + menuHeight + 12 > window.innerHeight &&
@@ -959,19 +958,25 @@ export const ReportsScreen: React.FC = () => {
                                   </span>
                                 </button>
 
-                                {(rep.type === 'MOTOBOY' || rep.type === 'EMPRESA') && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setOpenMenuReportId(null);
-                                      handleDeleteReport(rep);
-                                    }}
-                                    className="w-full px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2.5 border-t border-slate-100 mt-1 pt-2 cursor-pointer"
-                                  >
-                                    <Trash2 className="w-4 h-4 shrink-0" />
-                                    <span>Excluir</span>
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  disabled={
+                                    rep.type === 'CLIENTE' && rep.paymentOrderStatus === 'PAGO'
+                                  }
+                                  title={
+                                    rep.type === 'CLIENTE' && rep.paymentOrderStatus === 'PAGO'
+                                      ? 'Relatórios com Ordem de Pagamento já paga não podem ser excluídos'
+                                      : 'Excluir relatório'
+                                  }
+                                  onClick={() => {
+                                    setOpenMenuReportId(null);
+                                    handleDeleteReport(rep);
+                                  }}
+                                  className="w-full px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2.5 border-t border-slate-100 mt-1 pt-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                                >
+                                  <Trash2 className="w-4 h-4 shrink-0" />
+                                  <span>Excluir</span>
+                                </button>
                               </div>
                             )}
                           </div>

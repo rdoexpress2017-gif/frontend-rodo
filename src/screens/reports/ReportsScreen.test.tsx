@@ -137,6 +137,14 @@ describe('ReportsScreen', () => {
     await userEvent.click(pdfBtns[0]);
 
     expect(api.get).toHaveBeenCalledWith('/reports/rep-10/pdf', { responseType: 'blob' });
+
+    // Open 3-dots menu on CLIENTE report (AGUARDANDO_PAGAMENTO) and verify Excluir option is available and calls DELETE
+    (api.delete as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    await userEvent.click(screen.getByTestId('report-actions-trigger-0'));
+    const deleteClientReportBtn = screen.getByRole('button', { name: /Excluir/i });
+    expect(deleteClientReportBtn).toBeEnabled();
+    await userEvent.click(deleteClientReportBtn);
+    expect(api.delete).toHaveBeenCalledWith('/reports/rep-10');
   });
 
   it('should display Busca Aberta tab (accessible to all profiles), populate Client and Motoboy filter options even if initial aux fetch fails or recovers later, and filter orders by selected Client and Motoboy', async () => {
